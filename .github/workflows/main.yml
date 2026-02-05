@@ -1,30 +1,41 @@
 name: Actualizar Relojes
 
+permissions:
+  contents: write
+
 on:
   schedule:
-    - cron: '*/5 * * * *'  # Cada 5 minutos
-  workflow_dispatch:  # Permite ejecutar manualmente
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
 
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Descargar código
       uses: actions/checkout@v3
-      
+
     - name: Configurar Python
       uses: actions/setup-python@v4
       with:
         python-version: '3.11'
-    
+
+    - name: Instalar dependencias
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt || true
+
     - name: Ejecutar script
       run: python actualizar_relojes.py
-    
+
+    - name: Ver cambios
+      run: git status
+
     - name: Guardar cambios
       run: |
         git config --local user.email "github-actions[bot]@users.noreply.github.com"
         git config --local user.name "github-actions[bot]"
         git add relojes.json
-        git diff --quiet && git diff --staged --quiet || git commit -m "Actualizar relojes"
+        git diff --cached --quiet || git commit -m "Actualizar relojes"
         git push
