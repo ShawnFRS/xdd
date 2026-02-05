@@ -2,25 +2,25 @@
   "relojes": [
     {
       "ciudad": "Santiago",
-      "hora": "15:57:20",
+      "hora": "16:13:35",
       "fecha": "05/02/2026",
       "utc": "-0300"
     },
     {
       "ciudad": "Nueva York",
-      "hora": "13:57:20",
+      "hora": "14:13:35",
       "fecha": "05/02/2026",
       "utc": "-0500"
     },
     {
       "ciudad": "Londres",
-      "hora": "18:57:20",
+      "hora": "19:13:35",
       "fecha": "05/02/2026",
       "utc": "+0000"
     },
     {
       "ciudad": "Tokio",
-      "hora": "03:57:20",
+      "hora": "04:13:35",
       "fecha": "06/02/2026",
       "utc": "+0900"
     }
