@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relojes Mundiales</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>🌍 Relojes Mundiales</h1>
+    
+    <div id="relojes-container">
+        <!-- Aquí se mostrarán los relojes -->
+        <script>
+            async function cargarRelojes() {
+                // Leer el archivo JSON
+                const respuesta = await fetch('relojes.json');
+                const datos = await respuesta.json();
+                
+                // Obtener el contenedor
+                const container = document.getElementById('relojes-container');
+                
+                // Limpiar el contenedor
+                container.innerHTML = '';
+                
+                // Crear una tarjeta por cada reloj
+                datos.relojes.forEach(reloj => {
+                    const tarjeta = document.createElement('div');
+                    tarjeta.className = 'reloj-card';
+                    
+                    tarjeta.innerHTML = `
+                        <div class="ciudad">${reloj.ciudad}</div>
+                        <div class="hora">${reloj.hora}</div>
+                        <div class="fecha">${reloj.fecha}</div>
+                        <div class="utc">UTC ${reloj.utc}</div>
+                    `;
+                    
+                    container.appendChild(tarjeta);
+                });
+            }
+            
+            // Ejecutar al cargar la página
+            cargarRelojes();
+        </script>
+    </div>
+
+</body>
+</html>
