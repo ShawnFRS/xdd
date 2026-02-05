@@ -27,7 +27,7 @@ jobs:
         pip install -r requirements.txt || true
 
     - name: Ejecutar script
-      run: python actualizar_relojes.py
+      run: python holi.py
 
     - name: Ver cambios
       run: git status
