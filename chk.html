@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulación 580327 · Mapa interactivo del curso</title>
+<style>
+  :root{
+    --bg:#eef1f6; --ink:#16202e; --ink2:#5b6b80; --line:#dde3ec; --card:#fff;
+    --blue:#2563eb; --slate:#475569; --green:#16a34a; --violet:#7c3aed;
+    --teal:#0d9488; --amber:#d97706; --red:#dc2626;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.4 "Segoe UI",Inter,system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;overflow:hidden;
+  }
+  #app{display:flex;flex-direction:column;height:100vh}
+
+  header{
+    display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    padding:11px 22px;background:#fff;border-bottom:1px solid var(--line);
+    position:relative;z-index:20;flex:0 0 auto;
+  }
+  .brand{display:flex;flex-direction:column;gap:1px;min-width:250px}
+  .brand b{font-size:15px;letter-spacing:-.01em}
+  .brand small{color:var(--ink2);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase}
+  .crumbs{display:flex;align-items:center;gap:4px;flex:1;flex-wrap:wrap;min-width:0}
+  .crumbs button{
+    border:0;background:transparent;font:inherit;color:var(--ink2);
+    padding:4px 7px;border-radius:6px;cursor:pointer;font-size:12px;white-space:nowrap;
+  }
+  .crumbs button:hover{background:#f1f5f9;color:var(--ink)}
+  .crumbs button[aria-current]{color:var(--ink);font-weight:650;background:#f1f5f9}
+  .crumbs .sep{color:#c2ccd9;font-size:11px}
+  .tools{display:flex;gap:6px;align-items:center}
+  .btn{
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{border-color:#c3cddb;background:#f8fafc}
+  .btn.primary{background:#16202e;color:#fff;border-color:#16202e}
+  .btn:disabled{opacity:.4;cursor:default}
+
+  /* ---------- stage ---------- */
+  #stage{position:relative;flex:1;overflow:hidden;background:#eef1f6}
+  #viewport{
+    position:absolute;inset:0;cursor:grab;touch-action:none;
+    background-image:radial-gradient(#cfd8e5 1px,transparent 1px);
+    background-size:24px 24px;background-position:-1px -1px;
+  }
+  #viewport.dragging{cursor:grabbing}
+  #canvas{position:absolute;top:0;left:0;width:1400px;height:900px;transform-origin:0 0;will-change:transform}
+
+  .band{
+    position:absolute;border:1px dashed var(--c);border-radius:14px;z-index:0;
+    background:color-mix(in srgb,var(--c) 9%,transparent);
+  }
+  .band>span{
+    position:absolute;top:-9px;left:16px;padding:0 8px;background:#eef1f6;
+    font-size:10px;font-weight:800;letter-spacing:.13em;color:var(--c);
+  }
+
+  .node{
+    position:absolute;margin:0;text-align:left;cursor:pointer;font:inherit;z-index:2;
+    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);
+    border-radius:10px;padding:10px 12px 9px;display:flex;flex-direction:column;gap:3px;
+    box-shadow:0 1px 2px rgba(22,32,46,.05),0 4px 12px -8px rgba(22,32,46,.25);
+    transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+    overflow:hidden;color:inherit;
+  }
+  .node:hover,.node:focus-visible{
+    transform:translateY(-2px);outline:none;
+    box-shadow:0 2px 4px rgba(22,32,46,.06),0 12px 24px -14px rgba(22,32,46,.45);
+    border-color:color-mix(in srgb,var(--c) 45%,var(--line));
+  }
+  .node .k{
+    font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--c);opacity:.95;
+  }
+  .node .t{font-size:14px;font-weight:680;line-height:1.2;letter-spacing:-.01em;padding-right:26px}
+  .node .s{font-size:11px;line-height:1.28;color:var(--ink2)}
+  .node .d{font-size:12px;line-height:1.38;color:#526176}
+  .node .fx{
+    margin-top:3px;font:11px/1.42 ui-monospace,SFMono-Regular,Consolas,monospace;
+    color:#22304a;background:#f4f7fb;border:1px solid #e6ecf4;border-radius:6px;
+    padding:4px 6px;white-space:pre-wrap;letter-spacing:-.01em;
+  }
+  .node .go{
+    position:absolute;right:9px;top:7px;font-size:11px;color:var(--c);opacity:.75;
+  }
+  .node .info{
+    position:absolute;right:26px;top:7px;width:15px;height:15px;border-radius:50%;
+    border:1px solid color-mix(in srgb,var(--c) 35%,#dde3ec);color:var(--c);
+    background:#fff;font-size:9px;font-weight:800;font-style:italic;line-height:1;
+    display:flex;align-items:center;justify-content:center;opacity:.75;cursor:pointer;
+  }
+  .node .info:hover{opacity:1;background:color-mix(in srgb,var(--c) 10%,#fff)}
+  .node.major{padding:11px 14px}
+  .node.major .t{font-size:15.5px;padding-right:0}
+  .node.major .s{font-size:11.5px}
+  .node.major .d{font-size:12px}
+  .node.artifact{background:#f8fafc;border-left-style:solid}
+  .node.artifact .t{font-size:12px;font-weight:600}
+  .node.note{background:#fbfcfe;border-style:dashed;border-left-style:dashed;box-shadow:none}
+  .node.note .t{font-size:12.5px;font-weight:640;color:#3f4e63}
+  .node.note .d{color:#4a5a70}
+
+  svg.edges{position:absolute;inset:0;width:1400px;height:900px;overflow:visible;pointer-events:none;z-index:1}
+  svg.edges path{fill:none;stroke:#9aa8bb;stroke-width:1.6;stroke-linecap:round}
+  svg.edges path.dash{stroke-dasharray:5 5;stroke:#a9b5c6}
+  svg.edges path.loop{stroke:#d97706;stroke-dasharray:6 5;stroke-width:1.7}
+  svg.edges text{
+    font-size:10.5px;fill:#64748b;paint-order:stroke;stroke:#eef1f6;stroke-width:4px;
+    stroke-linejoin:round;font-weight:600;
+  }
+
+  /* ---------- legend ---------- */
+  .legend{
+    position:absolute;left:18px;bottom:16px;z-index:12;background:rgba(255,255,255,.92);
+    border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:11px;
+    color:var(--ink2);display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px);
+    box-shadow:0 6px 20px -14px rgba(22,32,46,.5);
+  }
+  .legend b{color:var(--ink);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+  .legend .row{display:flex;align-items:center;gap:8px}
+  .legend .sw{width:34px;height:0;border-top:1.6px solid #9aa8bb}
+  .legend .sw.d{border-top-style:dashed;border-top-color:#a9b5c6}
+  .legend .sw.l{border-top-style:dashed;border-top-color:#d97706}
+
+  .zoombox{position:absolute;right:16px;bottom:16px;z-index:12;display:flex;flex-direction:column;gap:6px}
+  .zoombox button{
+    width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    font:16px/1 "Segoe UI",sans-serif;color:var(--ink2);cursor:pointer;
+    box-shadow:0 6px 18px -14px rgba(22,32,46,.6);
+  }
+  .zoombox button:hover{color:var(--ink);border-color:#c3cddb}
+
+  /* ---------- panel ---------- */
+  #panel{
+    position:absolute;top:0;right:0;bottom:0;width:470px;max-width:94vw;z-index:30;
+    background:#fff;border-left:1px solid var(--line);padding:20px 24px 32px;
+    overflow:auto;transform:translateX(101%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+    box-shadow:-18px 0 40px -30px rgba(22,32,46,.5);
+  }
+  #panel.open{transform:none}
+  #panel .chip{
+    display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+    color:#fff;background:var(--c,#2563eb);padding:3px 7px;border-radius:5px;
+  }
+  #panel h2{margin:12px 0 4px;font-size:19px;line-height:1.2;letter-spacing:-.02em}
+  #panel .sub{color:var(--ink2);font-size:12.5px;margin:0 0 16px}
+  #panel h3{
+    font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8494a8;
+    margin:20px 0 6px;font-weight:800;
+  }
+  #panel p{margin:0 0 8px;font-size:13px;line-height:1.55;color:#2b3a4f}
+  #panel .fx{
+    display:block;background:#f6f8fb;border:1px solid #e6ecf4;border-radius:8px;
+    padding:11px 12px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;
+    color:#1f2b3d;white-space:pre-wrap;word-break:break-word;
+  }
+  #panel ol.steps{
+    margin:0;padding-left:20px;font-size:12.8px;line-height:1.5;color:#2b3a4f;
+  }
+  #panel ol.steps li{margin:0 0 5px;padding-left:2px}
+  #panel ol.steps li::marker{color:var(--c,#2563eb);font-weight:800}
+  #panel .ex{
+    background:#f2f8f3;border:1px solid #d8ebdc;border-radius:8px;padding:10px 12px;
+    font-size:12.5px;line-height:1.55;color:#14532d;white-space:pre-wrap;
+  }
+  #panel .tip{
+    display:flex;gap:9px;background:#fff8ed;border:1px solid #fbe3c2;border-radius:8px;
+    padding:10px 12px;font-size:12.5px;line-height:1.5;color:#7c4a03;
+  }
+  #panel .ref{font-size:11.5px;color:#8494a8;margin-top:14px}
+  #panel .see{
+    margin-top:18px;width:100%;justify-content:space-between;
+  }
+  #closePanel{
+    position:absolute;top:14px;right:16px;border:0;background:#f1f5f9;border-radius:7px;
+    width:28px;height:28px;cursor:pointer;color:#5b6b80;font-size:14px;line-height:1;
+  }
+  #closePanel:hover{background:#e6ecf4;color:#16202e}
+
+  /* ---------- mobile list ---------- */
+  #list{display:none;position:absolute;inset:0;overflow:auto;padding:18px 16px 60px;z-index:10}
+  #list .lgroup{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8494a8;font-weight:800;margin:20px 0 8px}
+  #list .lcard{
+    display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);
+    border-left:4px solid var(--c);border-radius:10px;padding:11px 13px;margin-bottom:8px;
+    font:inherit;color:inherit;cursor:pointer;
+  }
+  #list .lcard b{display:block;font-size:13.5px;font-weight:650}
+  #list .lcard span{font-size:11.5px;color:var(--ink2)}
+  #list .lcard .go{float:right;color:var(--c);font-size:11px}
+
+  body.mobile #viewport,body.mobile .legend,body.mobile .zoombox{display:none}
+  body.mobile #list{display:block}
+  body.mobile #panel{width:100%;max-width:100%}
+
+  @media (max-width:820px){
+    header{padding:9px 12px;gap:2px;row-gap:6px}
+    .brand{flex:1 1 100%;min-width:0}
+    .brand small{display:none}
+    .brand b{font-size:14px}
+    .crumbs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .crumbs::-webkit-scrollbar{display:none}
+    .crumbs button{font-size:11.5px;padding:3px 5px}
+    .tools{flex:0 0 auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <b>Simulación · mapa del curso</b>
+      <small>580327 · Ingeniería Industrial · UdeC</small>
+    </div>
+    <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
+    <div class="tools">
+      <button class="btn" id="btnBack" title="Volver (Esc)">← Volver</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="viewport">
+      <div id="canvas" aria-live="polite"></div>
+    </div>
+    <div id="list"></div>
+
+    <div class="legend">
+      <b>Cómo leerlo</b>
+      <div class="row"><i class="sw"></i> flujo del proceso</div>
+      <div class="row"><i class="sw d"></i> dependencia / nota</div>
+      <div class="row"><i class="sw l"></i> bucle de retorno</div>
+    </div>
+
+    <div class="zoombox">
+      <button id="zin" title="Acercar">+</button>
+      <button id="zout" title="Alejar">−</button>
+      <button id="zfit" title="Ajustar a pantalla">⤢</button>
+    </div>
+
+    <aside id="panel" aria-hidden="true">
+      <button id="closePanel" aria-label="Cerrar ficha">✕</button>
+      <div id="panelBody"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+/*DATA-START*/
+const ACC = {
+  blue:'#2563eb', slate:'#475569', green:'#16a34a',
+  violet:'#7c3aed', teal:'#0d9488', amber:'#d97706', red:'#dc2626'
+};
+const COL = [40, 500, 960];
+const ROW = [44, 242, 440, 638, 836];
+const W = 420, H = 170;
+
+/* N = nodo en la grilla (columna, fila) con overrides opcionales.
+   Campos: t título · d explicación · fx fórmula o pasos · ex ejemplo resuelto
+           steps pasos de cálculo (panel) · tip advertencia · ref fuente */
+const N = (id, t, c, r, o) => Object.assign(
+  { id, t, x: COL[c], y: ROW[r], w: W, h: H }, o || {}
+);
+/* E = arista */
+const E = (a, b, o) => Object.assign({ a, b }, o || {});
+
+const DATA = {
+  order: ['n0','entradas','uniformes','variables','modelo','salidas','precision','comparar','montecarlo'],
+  graphs: {
+
+    /* ============ NIVEL 0 · PROCESO COMPLETO ============ */
+    n0: {
+      title: 'El proceso completo',
+      hint: 'Seis etapas, las mismas para cualquier problema. Clic en un bloque para entrar; Esc para volver.',
+      accent: 'blue',
+      bands: [
+        { x:120, y:52,  w:480, h:252, c:'blue',  label:'1 · FORMULACIÓN' },
+        { x:120, y:312, w:480, h:252, c:'green', label:'2 · ENTRADAS Y GENERACIÓN' },
+        { x:120, y:572, w:480, h:252, c:'amber', label:'3 · ANÁLISIS DE SALIDAS' }
+      ],
+      nodes: [
+        N('s1','Pregunta y medida',0,0,
+          { s:'¿qué decisión? ¿qué variable X? ¿qué medida?',
+            x:160, y:88,  w:380, h:86, major:true, accent:'blue', k:'Etapa 1', open:'entradas',
+            f:{ d:'Todo empieza fijando qué se quiere decidir y con qué número se va a juzgar el sistema. De esa elección salen la variable aleatoria de estudio y las medidas de desempeño: espera media, largo de cola, utilización, probabilidad de un evento.',
+                f:'X = variable de estudio\nmedida = E[X], con IC al (1−α)',
+                tip:'Si la medida no sirve para decidir, el modelo tampoco. Elegir bien X fija las dos medidas del problema.',
+                ref:'Clases 2–3 · Clase 8 (tipos de medidas)' } }),
+        N('s2','Modelo',0,0,
+          { s:'sistema, estados, eventos y tabla de simulación',
+            x:160, y:200, w:380, h:86, major:true, accent:'slate', k:'Etapa 2', open:'modelo',
+            f:{ d:'Se define el sistema, sus entidades y atributos, sus variables de estado Q(t) y B(t), y la lógica de cada evento. La tabla de simulación es el registro que hace reproducible una corrida.',
+                f:'estado | atributos | acumuladores | calendario',
+                tip:'Si entiendes las filas de la tabla del banco, entiendes cualquier modelo de eventos discretos.',
+                ref:'Clase 3 · pp. 34–55' } }),
+        N('s3','Análisis de entradas',0,0,
+          { s:'elegir, ajustar y validar las distribuciones',
+            x:160, y:348, w:380, h:86, major:true, accent:'green', k:'Etapa 3', open:'entradas',
+            f:{ d:'Las entradas del modelo son distribuciones, no números. Se elige una familia, se estiman sus parámetros y se valida el ajuste antes de simular.',
+                f:'datos → familia → θ̂ → test → F̂',
+                tip:'Cinco familias con la misma media dieron esperas de 4,4 a 7,2 minutos: la forma manda.',
+                ref:'Clase 7 · pp. 3–7' } }),
+        N('s4','Generación',0,0,
+          { s:'uniformes (GCL) y luego variables (inversión / A–R)',
+            x:160, y:460, w:380, h:86, major:true, accent:'violet', k:'Etapa 4', open:'uniformes',
+            f:{ d:'El motor estocástico: primero se producen uniformes pseudoaleatorios uᵢ y después se transforman en observaciones de la distribución ajustada.',
+                f:'uᵢ ~ U(0,1) → xᵢ = F̂⁻¹(uᵢ)',
+                tip:'La semilla no quita validez: da reproducibilidad, que es lo que permite depurar y comparar diseños.',
+                ref:'Clases 5–6' } }),
+        N('s5','Repeticiones',0,0,
+          { s:'n corridas, una observación por corrida, su intervalo',
+            x:160, y:608, w:380, h:86, major:true, accent:'amber', k:'Etapa 5', open:'salidas',
+            f:{ d:'Una corrida no es una muestra iid: la salida es no estacionaria y está correlacionada. Por eso cada repetición (mismo estado inicial, streams distintos) entrega una observación.',
+                f:'Ȳ ± t · S/√n',
+                tip:'Las filas de la tabla de repeticiones no son iid; las columnas sí.',
+                ref:'Clases 8–9' } }),
+        N('s6','Concluir',0,0,
+          { s:'comparar diseños y decidir con un intervalo',
+            x:160, y:720, w:380, h:86, major:true, accent:'red', k:'Etapa 6', open:'comparar',
+            f:{ d:'Se responde la pregunta inicial con un intervalo, y si hay alternativas se compara la diferencia μ₁−μ₂, no dos intervalos que se solapan.',
+                f:'IC para μ₁−μ₂ → ¿cubre el 0?',
+                tip:'Que dos intervalos se solapen no prueba que las medias sean iguales.',
+                ref:'Clase 10' } }),
+
+        N('a1','X y medidas de desempeño',0,0,{ s:'lo que se va a estimar', x:720, y:99,  w:290, h:64, artifact:true, accent:'blue' }),
+        N('a2','Tabla de simulación',0,0,{ s:'corrida reproducible, evento por evento', x:720, y:211, w:290, h:64, artifact:true, accent:'slate' }),
+        N('a3','F̂ validada',0,0,{ s:'una distribución por input', x:720, y:359, w:290, h:64, artifact:true, accent:'green' }),
+        N('a4','Realizaciones xᵢ',0,0,{ s:'desde los uᵢ del generador', x:720, y:471, w:290, h:64, artifact:true, accent:'violet' }),
+        N('a5','Estimador + IC',0,0,{ s:'un número con su error', x:720, y:619, w:290, h:64, artifact:true, accent:'amber' }),
+        N('a6','Decisión',0,0,{ s:'entre alternativas, con confianza', x:720, y:731, w:290, h:64, artifact:true, accent:'red' }),
+
+        N('mc','Montecarlo',0,0,
+          { s:'el mismo esquema de 6 etapas aplicado a estimar π con dardos',
+            x:1080, y:620, w:280, h:200, accent:'red', open:'montecarlo',
+            k:'Cierre · Clase 11',
+            f:{ d:'Montecarlo no es otra materia: es este mismo esquema con un modelo geométrico. Se estima una cantidad desconocida con la proporción de aciertos, y el error decae como O(1/√n).',
+                f:'π̂ = 4 · aciertos/n\nerror ~ O(1/√n)',
+                tip:'El intervalo es obligatorio: un estimador sin error no permite concluir nada.',
+                ref:'Clase 11 · pp. 24–27' } }),
+        N('help','Cómo usar',0,0,
+          { s:'Clic en un bloque para entrar · Esc para volver · rueda para zoom · arrastrar para mover',
+            x:1080, y:52, w:280, h:120, note:true, accent:'slate' })
+      ],
+      edges: [
+        E('s1','s2'), E('s2','s3'), E('s3','s4'), E('s4','s5'), E('s5','s6'),
+        E('s1','a1',{s:'r',t:'l'}), E('s2','a2',{s:'r',t:'l'}), E('s3','a3',{s:'r',t:'l'}),
+        E('s4','a4',{s:'r',t:'l'}), E('s5','a5',{s:'r',t:'l'}), E('s6','a6',{s:'r',t:'l'}),
+        E('s6','s1',{type:'loop', s:'l', t:'l', via:[[86,763],[86,131]],
+          label:'nuevo escenario', labelAt:[70,447], labelRot:-90}),
+        E('mc','a6',{type:'dash', s:'l', t:'r'})
+      ]
+    },
+
+    /* ============ ANÁLISIS DE ENTRADAS ============ */
+    entradas: {
+      title: 'Análisis de entradas',
+      hint: 'De los datos a una distribución validada: familia → parámetros → test. Si el test rechaza, se vuelve al paso 1.',
+      accent: 'green',
+      nodes: [
+        N('n1','Por qué importa',0,0,{ accent:'green',
+          d:'Se simularon 200 datos Weibull y se ajustaron 5 familias. Todas quedaron con media ≈ 0,82, pero la espera simulada fue 4,4 min con la correcta y 7,2 con la lognormal. La familia elegida cambia la decisión.',
+          fx:'5 familias, misma media 0,82\n→ espera en cola: 4,4 a 7,2 min',
+          ex:'Espera promedio en cola (min), 100 simulaciones:\nExponencial 6,71 · Gamma 4,54 · Weibull 4,36 (verdad) · Lognormal 7,19 · Normal 6,04',
+          tip:'Lógica perfecta + distribuciones equivocadas = números equivocados con toda confianza.',
+          ref:'Clase 7 · pp. 4–7' }),
+        N('n2','Datos observados',1,0,{
+          d:'Todo parte de una muestra iid del input: tiempos entre llegadas, de servicio o entre fallas. Se registra cada observación por separado, no el promedio: el ajuste y los tests necesitan la muestra completa.',
+          fx:'x₁, x₂, …, xₙ   (n grande ⇒ test más informativo)',
+          steps:['Identifica el input a modelar: llegadas, servicio o fallas.',
+                 'Registra cada observación individual con su hora.',
+                 'Separa por régimen: mañana/tarde, día hábil/fin de semana.'],
+          ref:'Clase 7 · p. 8' }),
+        N('n3','Tres caminos',2,0,{
+          d:'Con datos en mano hay tres opciones, en orden creciente de preferencia: remuestrear los datos, construir la cdf empírica interpolando, o ajustar una familia paramétrica. La última extrapola y resume todo en 2 o 3 parámetros.',
+          fx:'1 directo · 2 empírica · 3 paramétrica ← preferida',
+          ex:'La empírica nunca da un valor fuera del rango observado; la paramétrica sí, y por eso hay que validarla.',
+          ref:'Clase 7 · pp. 9–11' }),
+        N('n4','Paso 1 · hipotetizar familia',2,1,{ k:'Ajuste · paso 1',
+          d:'La familia se elige por la física del sistema y por la forma de los datos: CoV cercano a 1 → exponencial; simétrica con media ≈ moda → normal; sesgo positivo fuerte → Weibull, gamma o lognormal.',
+          fx:'población grande → exp / Poisson\nsuma de piezas → normal / Erlang\nproducto de piezas → lognormal',
+          steps:['Mira el histograma con un K razonable: ni 5 ni 50 intervalos.',
+                 'Calcula CoV = s/x̄: la exponencial tiene CoV = 1.',
+                 'Si es bimodal, probablemente son dos poblaciones: divide los datos.'],
+          ref:'Clase 7 · pp. 14–15' }),
+        N('n5','Paso 2 · máxima verosimilitud',1,1,{ k:'Ajuste · paso 2',
+          d:'Se elige el parámetro que hace más probables los datos observados. Se maximiza el logaritmo: el máximo está en el mismo lugar, el producto se vuelve suma y se evitan problemas numéricos.',
+          fx:'L(θ) = ∏ f_θ(xᵢ)\nℓ(θ) = Σ ln f_θ(xᵢ) → max',
+          ex:'Exponencial: ℓ(α) = n ln α − α Σxᵢ ⇒ α̂ = 1/x̄.\nMoneda con 3 caras en 5 lanzamientos ⇒ p̂ = 3/5.',
+          tip:'En gamma y Weibull no hay fórmula cerrada: se resuelve numéricamente (el software lo trae tabulado).',
+          ref:'Clase 7 · pp. 16–19' }),
+        N('n6','Paso 3 · χ² y K–S',0,1,{ k:'Ajuste · paso 3',
+          d:'Se contrasta H₀: los datos son iid con cdf F̂. χ² compara frecuencias por intervalo; K–S compara la cdf empírica con F̂. Se rechaza si el estadístico supera el cuantil.',
+          fx:'pⱼ = F̂(xⱼ) − F̂(xⱼ₋₁)\nχ² = Σ (Nⱼ − n·pⱼ)² / (n·pⱼ)\ngl = K − 1',
+          steps:['Elige K intervalos (pueden incluir las colas: x₀ = −∞, x_K = +∞).',
+                 'Cuenta Nⱼ en cada intervalo y calcula pⱼ con F̂.',
+                 'Exige n·pⱼ ≥ 5 en todos; si no, junta intervalos.',
+                 'Compara χ² con χ²(K−1, 1−α): si lo supera, rechazas.'],
+          ref:'Clase 7 · pp. 20–23' }),
+        N('n7','K–S: distancia máxima',0,2,{
+          d:'Se ordenan los datos y se mide la mayor distancia vertical entre la escalera empírica y F̂. No exige agrupar, así que es más potente que χ² cuando n es chico.',
+          fx:'D⁺ = maxᵢ ( i/n − F̂(X₍ᵢ₎) )\nD⁻ = maxᵢ ( F̂(X₍ᵢ₎) − (i−1)/n )\nDₙ = max(D⁺, D⁻)',
+          ex:'Rechazas H₀ si Dₙ supera el cuantil K–S para n y 1−α.',
+          tip:'Los cuantiles de K–S dependen de la distribución ajustada: vienen tabulados en el software.',
+          ref:'Clase 7 · p. 24' }),
+        N('n8','¿El ajuste es aceptable?',1,2,{
+          d:'Si el test rechaza, se cambia de familia y se vuelve al Paso 1. Si no rechaza, la distribución entra al modelo. No rechazar no prueba que la familia sea la correcta: solo que no hay evidencia en contra.',
+          fx:'rechaza → nueva familia (Paso 1)\nno rechaza → F̂ entra al modelo',
+          ref:'Clase 7 · pp. 12, 21' }),
+        N('n9','F̂ lista para el modelo',2,2,{ accent:'green',
+          d:'La cdf ajustada y validada es la que se usa para generar: cada uᵢ del generador se transforma con su inversa, o con aceptación–rechazo si no hay inversa analítica.',
+          fx:'uᵢ ~ U(0,1) → xᵢ = F̂⁻¹(uᵢ)',
+          open:'variables',
+          ref:'Clases 6–7' }),
+        N('n10','Cuatro advertencias',2,3,{ note:true,
+          d:'No rechazar ≠ H₀ verdadera. Con n chico los tests tienen poco poder; con n enorme rechazan casi siempre. Y χ² y K–S pueden concluir distinto sobre los mismos datos.',
+          fx:'no rechazar ≠ verdad  ·  n grande = todo significativo',
+          ref:'Clase 7 · p. 21' }),
+        N('n11','Los mismos tests de la Clase 5',1,3,{ note:true, open:'uniformes',
+          d:'χ² y K–S ya se usaron para validar el generador contra U(0,1). Aquí se usan igual, pero contra F̂.',
+          ref:'Clases 5 y 7' }),
+      ],
+      edges: [
+        E('n1','n2'), E('n2','n3'),
+        E('n3','n4',{s:'b',t:'t'}),
+        E('n4','n5',{s:'l',t:'r'}), E('n5','n6',{s:'l',t:'r'}),
+        E('n6','n7',{s:'b',t:'t'}),
+        E('n7','n8'), E('n8','n9'),
+        E('n8','n4',{type:'dash', s:'r', t:'b',
+          label:'rechazan H₀ → nueva familia', labelAt:[1200,470]}),
+        E('n9','n10',{type:'dash', s:'b', t:'t'}),
+        E('n8','n11',{type:'dash', s:'b', t:'t'})
+      ]
+    },
+
+    /* ============ GENERACIÓN DE UNIFORMES ============ */
+    uniformes: {
+      title: 'Generación de números uniformes',
+      hint: 'Construir el generador, entender el período y después verificarlo: período no es calidad.',
+      accent: 'violet',
+      nodes: [
+        N('u1','¿Qué es un generador?',0,0,{ accent:'violet',
+          d:'Una recursión determinista que produce uᵢ ∈ (0,1) con apariencia de U(0,1). Debe ser uniforme, no estar correlacionado, tener período largo, ser rápido y reproducible desde una semilla.',
+          fx:'zᵢ (entero) → uᵢ = zᵢ / m ∈ (0,1)\nmisma semilla ⇒ misma secuencia',
+          ref:'Clase 5 · pp. 5–9' }),
+        N('u2','GCL: la recursión',1,0,{ accent:'violet',
+          d:'Generador de congruencia lineal: cada entero se obtiene del anterior con una multiplicación, una suma y un resto. Todo queda determinado por la semilla z₀.',
+          fx:'zᵢ = (a·zᵢ₋₁ + c) mod m\nuᵢ = zᵢ / m',
+          ex:'a=3, c=1, m=8, z₀=1\nz: 1 → 4 → 5 → 0 → 1 …  (período 4, no 8)',
+          ref:'Clase 5 · pp. 9–14' }),
+        N('u3','Parámetros y período',2,0,{
+          d:'El período es cuántos valores distintos aparecen antes de repetir. Se controla con m, a y c: hay recetas que garantizan el período máximo, pero no la calidad.',
+          fx:'m=2^b, c impar, a=4k+1 → período 2^b\nc=0: a=8k±3, z₀ impar → 2^(b−2)\nm primo, c=0 → período m−1',
+          tip:'a=3, c=1, m=8 cumple las condiciones y aun así su período es 4: revisa siempre la secuencia.',
+          ref:'Clase 5 · pp. 15–25' }),
+        N('u4','Período completo ≠ calidad',2,1,{
+          d:'El Ejemplo 3 cumple la condición de período máximo y produce una secuencia perfectamente predecible: sube de 1 en 1. Pasar el test de frecuencia no lo salva del test serial.',
+          fx:'a=1, c=1, m=8 → 1,2,3,…,7,0\nperíodo 8  ·  secuencia inútil',
+          tip:'Un generador se juzga por su estructura, no solo por no repetirse.',
+          ref:'Clase 5 · pp. 20–22' }),
+        N('u5','Semilla y streams',1,1,{
+          d:'La semilla elige el punto de partida; no cambia la calidad. Para que las repeticiones sean independientes se usan streams separados, sin tramos superpuestos.',
+          fx:'repetición 1 → stream 1\nrepetición 2 → stream 2   (sin solape)',
+          ref:'Clase 5 · pp. 26–33' }),
+        N('u6','Antes de usarlo: verificar',0,1,{
+          d:'Un generador se acepta si pasa tests de uniformidad, de independencia y de estructura. Nunca se usa porque venga en el software.',
+          fx:'frecuencia (χ²) · ajuste (K–S) · serial (pares)',
+          tip:'Todo test es una prueba de hipótesis: puedes rechazar un buen generador (error I) o no rechazar uno malo (error II).',
+          ref:'Clase 5 · pp. 34–36' }),
+        N('u7','Test χ² de frecuencia',0,2,{
+          d:'Se divide (0,1) en K intervalos y se compara la frecuencia observada con la esperada bajo U(0,1). Si el generador es bueno, cada celda recibe cerca de n/K.',
+          fx:'χ² = Σⱼ (Nⱼ − n/K)² / (n/K)\ngl = K − 1',
+          steps:['Elige K (10 a 20) y cuenta Nⱼ en cada intervalo.',
+                 'Calcula el esperado n/K por celda; exige n/K ≥ 5.',
+                 'Compara con χ²(K−1, 1−α): si lo supera, rechazas uniformidad.'],
+          ex:'n = 1000, K = 10 ⇒ 100 esperados por celda.',
+          ref:'Clase 5 · pp. 37–50' }),
+        N('u8','Test K–S',1,2,{
+          d:'Se ordenan los uᵢ y se mide la mayor distancia vertical entre la cdf empírica y la recta F(u)=u. No requiere agrupar, así que es más potente con n chico.',
+          fx:'D⁺ = maxᵢ ( i/n − u₍ᵢ₎ )\nD⁻ = maxᵢ ( u₍ᵢ₎ − (i−1)/n )\nDₙ = max(D⁺, D⁻)',
+          ex:'Criterio aproximado al 5%: Dₙ > 1,36/√n ⇒ rechazas.\nn = 100 ⇒ 0,136.',
+          ref:'Clase 5 · pp. 51–58' }),
+        N('u9','Test serial',2,2,{
+          d:'Detecta dependencia entre valores consecutivos, algo que el test de frecuencia no ve. Se arman pares (u₁,u₂), (u₃,u₄)… y se cuenta cuántos caen en cada celda de una grilla K×K.',
+          fx:'K² celdas · esperado n/K² · gl = K² − 1',
+          tip:'También se usa en d dimensiones: tríos, cuádruplas, etc.',
+          ref:'Clase 5 · pp. 59–64' }),
+        N('u10','Lo que usa Simio',2,3,{ note:true,
+          d:'MRG32k3a: generador compuesto, combina k = 2 generadores recursivos múltiples de orden g = 3. Período del orden de 10¹⁹¹.',
+          ref:'Clase 5 · pp. 28–32' }),
+        N('u11','La H₀ de todos los tests',1,3,{ note:true,
+          d:'Los uᵢ son iid U(0,1). Rechazar significa que hay evidencia de lo contrario; no rechazar no lo demuestra.',
+          ref:'Clase 5 · pp. 34–36' }),
+      ],
+      edges: [
+        E('u1','u2'), E('u2','u3'),
+        E('u3','u4',{s:'b',t:'t'}),
+        E('u4','u5',{s:'l',t:'r'}), E('u5','u6',{s:'l',t:'r'}),
+        E('u6','u7',{s:'b',t:'t'}),
+        E('u7','u8'), E('u8','u9'),
+        E('u9','u10',{s:'b',t:'t'}),
+        E('u8','u11',{s:'b',t:'t'})
+      ]
+    },
+/*DATA2-START*/
+    /* ============ GENERACIÓN DE VARIABLES ============ */
+    variables: {
+      title: 'Generación de variables aleatorias',
+      hint: 'De u uniforme a X con la distribución ajustada: inversión cuando se puede, aceptación–rechazo cuando no.',
+      accent: 'teal',
+      nodes: [
+        N('v1','Teorema de inversión',0,0,{ accent:'teal',
+          d:'Si U ~ U(0,1), entonces X = F⁻¹(U) tiene exactamente la cdf F. Es el método más limpio: un uniforme por observación y ningún rechazo.',
+          fx:'X = F⁻¹(U)  ⇒  P(X ≤ x) = F(x)',
+          ex:'Con cdf escalonada: F⁻¹(u) = min{ x : F(x) ≥ u }.',
+          ref:'Clase 6 · pp. 5–8' }),
+        N('v2','Algoritmo de inversión',1,0,{
+          d:'Dos pasos: se tira un dardo uniforme al eje vertical y se lee la x donde la cdf alcanza esa altura. Sirve para continuas y para discretas.',
+          fx:'1. Generar U ~ U(0,1)\n2. Devolver X = F⁻¹(U)',
+          tip:'Necesitas F⁻¹ cerrada o tabulada; si no, hay que resolver una ecuación por cada observación.',
+          ref:'Clase 6 · pp. 6–8' }),
+        N('v3','Ejemplo: exponencial',2,0,{
+          d:'La inversa se despeja a mano. Como 1−U también es uniforme, se usa ln(U) y se ahorra una resta.',
+          fx:'F(x) = 1 − e^(−αx)\nX = −(1/α)·ln(1−U) ≡ −(1/α)·ln(U)',
+          ex:'α = 2 (media 0,5), u = 0,25:\nX = −0,5 · ln(0,25) = 0,693 min.',
+          ref:'Clase 6 · p. 9' }),
+        N('v4','Ejemplo: caso discreto',2,1,{
+          d:'Con cdf escalonada se busca el primer valor donde F alcanza u: el dardo cae sobre un tramo horizontal.',
+          fx:'X = min{ xₖ : F(xₖ) ≥ u }',
+          ex:'p(1)=0,1 · p(3)=0,5 · p(10,2)=0,4\nF = 0,1 / 0,6 / 1\n0,1 < u = 0,42 ≤ 0,6 ⇒ X = 3.',
+          ref:'Clase 6 · pp. 10–11' }),
+        N('v5','Cuándo falla la inversión',1,1,{
+          d:'Normal, gamma y Weibull no tienen F⁻¹ elemental: habría que resolver una ecuación numérica por observación. Para eso existe aceptación–rechazo.',
+          fx:'normal, gamma, Weibull\n→ F⁻¹ sin forma cerrada',
+          ref:'Clase 6 · pp. 12–14' }),
+        N('v6','A–R: la idea',0,1,{
+          d:'Se propone una densidad g fácil de generar y una constante K que la haga dominar a f. Se genera un punto bajo g y se acepta si cae bajo f.',
+          fx:'f(x) ≤ K·g(x)  ∀x\naceptar si U ≤ f(X)/(K·g(X))',
+          tip:'K mide el desperdicio: el área que sobra entre K·g y f son los rechazos.',
+          ref:'Clase 6 · pp. 15–18' }),
+        N('v7','A–R: el algoritmo',0,2,{
+          d:'Se repite hasta aceptar. La variable aceptada tiene pdf f exactamente, no una aproximación.',
+          fx:'1. Generar X ~ g\n2. Generar U ~ U(0,1)\n3. Si U ≤ f(X)/(K·g(X)) → aceptar\n   si no → volver al paso 1',
+          steps:['Genera X con el método de inversión usando g.',
+                 'Genera un uniforme U independiente.',
+                 'Acepta si el dardo cae bajo f; si no, repite todo.'],
+          ref:'Clase 6 · pp. 19–22' }),
+        N('v8','A–R resuelto',1,2,{
+          d:'f(x) = 3x²/2 en (−1,1). Con g uniforme en (−1,1), K = max f = 1,5. Se generan dos uniformes: uno fija la abscisa y el otro la ordenada.',
+          fx:'U₁ = −1 + 2u₁ = 0,80\nU₂ = K·u₂ = 0,30\nf(0,80) = 1,5·0,64 = 0,96 ≥ 0,30\n⇒ se acepta X = 0,80',
+          ex:'Con u₁ = 0,90 y u₂ = 0,20 la observación generada es 0,80.',
+          ref:'Clase 6 · p. 16' }),
+        N('v9','Ejemplo: N(0,1)',2,2,{
+          d:'Se usa g(x) = c·e^(−|x|), que ya es una Laplace. El máximo de f/g ocurre en x = 1 y de ahí sale c.',
+          fx:'c = √(e/2π) ≈ 0,658\nA_g = ∫g = √(2e/π) ≈ 1,316\naceptación ≈ 1/A_g ≈ 76%',
+          tip:'Uno de cada cuatro intentos se rechaza: es barato comparado con invertir la normal.',
+          ref:'Clase 6 · pp. 23–26' }),
+        N('v10','Eficiencia del método',2,3,{
+          d:'El número de intentos hasta aceptar es geométrico con media K (o A_g, según la normalización). Si K es grande, el método se vuelve caro y conviene buscar otra g.',
+          fx:'intentos ~ Geom(1/K)\nE[intentos] = K  ⇒  aceptación = 1/K',
+          ref:'Clase 6 · pp. 17–18' }),
+        N('v11','Por qué importa',1,3,{ note:true, open:'entradas',
+          d:'Los inputs del modelo son F, no U: sin este paso la simulación usaría uniformes como si fueran tiempos de servicio.',
+          ref:'Clase 6 · p. 1' }),
+      ],
+      edges: [
+        E('v1','v2'), E('v2','v3'),
+        E('v3','v4',{s:'b',t:'t'}),
+        E('v4','v5',{s:'l',t:'r'}), E('v5','v6',{s:'l',t:'r'}),
+        E('v6','v7',{s:'b',t:'t'}),
+        E('v7','v8'), E('v8','v9'),
+        E('v9','v10',{s:'b',t:'t'}),
+        E('v10','v11',{s:'l',t:'r'})
+      ]
+    },
+
+    /* ============ MODELO ============ */
+    modelo: {
+      title: 'Modelo de simulación',
+      hint: 'Simulación de eventos discretos: el reloj salta de evento en evento y la tabla registra todo lo que pasa.',
+      accent: 'slate',
+      nodes: [
+        N('m1','Sistema y supuestos',0,0,{
+          d:'Antes de programar hay que decidir qué queda dentro: entidades, recursos, disciplina de cola y supuestos (llegadas, servicio, estado inicial). Los supuestos son parte del modelo.',
+          fx:'entidades · recursos · disciplina\nllegadas · servicio · estado inicial',
+          steps:['Dibuja el sistema y marca dónde nacen y mueren las entidades.',
+                 'Fija qué se mide y desde qué estado parte la simulación.',
+                 'Escribe los supuestos: sin ellos el resultado no se puede interpretar.'],
+          ref:'Clase 3 · pp. 3–10' }),
+        N('m2','Variables de estado',1,0,{
+          d:'El estado es lo mínimo necesario para saber qué pasa en t: cuántos esperan y cuántos servidores están ocupados. Si no alcanza para decidir el próximo evento, falta una variable.',
+          fx:'Q(t) = nº en cola ∈ {0,1,2,…}\nB(t) = servidores ocupados ∈ {0,…,c}',
+          ex:'Con 5 cajeros, B(t) ∈ {0,…,5}; utilización ρ̂ = B̄/5.',
+          ref:'Clase 3 · p. 4' }),
+        N('m3','Eventos y calendario',2,0,{
+          d:'Hay tres tipos de evento: llegada, salida y término. Cada evento procesado agenda los futuros en el calendario, ordenados por hora.',
+          fx:'calendario = {(t, tipo)} ordenado por t\nuna llegada agenda la siguiente llegada',
+          ref:'Clase 3 · pp. 34–36' }),
+        N('m4','El reloj salta',2,1,{
+          d:'El reloj no avanza de a un minuto: salta al primer evento del calendario. Entre dos eventos el estado no cambia.',
+          fx:'t ← min{ hora del calendario }',
+          tip:'Avanzar en pasos fijos es el error clásico: simula instantes en que nada ocurre y pierde eventos simultáneos.',
+          ref:'Clase 3 · pp. 35–36' }),
+        N('m5','Lógica de un evento',1,1,{
+          d:'Procesar un evento tiene cuatro partes: actualizar estado, cerrar acumuladores hasta t, generar los eventos que correspondan y agendar.',
+          fx:'llegada → Q+1, agenda próxima llegada\nsi B=0: inicia servicio, B=1\nsalida → si Q>0: Q−1, inicia servicio',
+          ref:'Clase 3 · pp. 34–55' }),
+        N('m6','Acumuladores',0,1,{
+          d:'Las integrales del estado se acumulan por tramos: valor del estado por duración del tramo. De ahí salen los promedios en el tiempo.',
+          fx:'∫Q dt ← Q · (t − t_anterior)\n∫B dt ← B · (t − t_anterior)',
+          ex:'Q = 3 durante 4 minutos ⇒ se suman 12 cliente·minuto.',
+          ref:'Clase 3 · pp. 55–60' }),
+        N('m7','La tabla de simulación',0,2,{
+          d:'Cada fila es un evento. Se registran cinco bloques: el evento que terminó, el estado después, los atributos, los acumuladores y el calendario restante.',
+          fx:'t | evento | estado | atributos | acumuladores | calendario',
+          tip:'Con la tabla puedes rehacer una corrida a mano y explicar de dónde sale cada promedio.',
+          ref:'Clase 3 · pp. 36–54' }),
+        N('m8','Estimadores',1,2,{
+          d:'Promedio en el tiempo = integral / duración. Promedio por entidad = suma de esperas / número de clientes. No son intercambiables: uno pesa por duración y el otro por cliente.',
+          fx:'Q̄ = (1/T)∫Q dt · B̄ = (1/T)∫B dt\nD̄ = (1/N)ΣDᵢ · ρ̂ = B̄/c',
+          ref:'Clase 3 · pp. 55–60' }),
+        N('m9','Ejemplo resuelto',2,2,{
+          d:'Un servidor, 6 minutos de simulación: Q=1 de 0 a 3, Q=0 de 3 a 5, Q=2 de 5 a 6. Las áreas son los acumuladores.',
+          fx:'∫Q dt = 1·3 + 0·2 + 2·1 = 5\nQ̄ = 5/6 = 0,83 clientes\nB̄ = 5/6 ⇒ ρ̂ = 0,83',
+          ex:'Si en esos 6 min llegaron 4 clientes, el promedio por entidad se calcula sobre esos 4, no sobre 6.',
+          ref:'Clase 3 · pp. 55–60' }),
+        N('m10','Condición de término',2,3,{ note:true,
+          d:'El término es un evento más del calendario: cuando llega al frente, la simulación para aunque queden eventos agendados. Se cierran los acumuladores hasta T.',
+          ref:'Clase 3 · p. 36' }),
+      ],
+      edges: [
+        E('m1','m2'), E('m2','m3'),
+        E('m3','m4',{s:'b',t:'t'}),
+        E('m4','m5',{s:'l',t:'r'}), E('m5','m6',{s:'l',t:'r'}),
+        E('m6','m7',{s:'b',t:'t'}),
+        E('m7','m8'), E('m8','m9'),
+        E('m9','m10',{s:'b',t:'t'}),
+        E('m5','m4',{type:'dash', s:'r', t:'l', label:'siguiente evento', labelAt:[1170,300]})
+      ]
+    },
+
+    /* ============ ANÁLISIS DE SALIDAS I ============ */
+    salidas: {
+      title: 'Análisis de salidas I · repeticiones',
+      hint: 'La salida de una corrida no es iid. La solución: convertir cada repetición completa en una observación.',
+      accent: 'amber',
+      nodes: [
+        N('r1','Una corrida no es iid',0,0,{
+          d:'Dentro de una corrida la distribución cambia con el tiempo (calentamiento) y las observaciones están correlacionadas: quien espera mucho arrastra al siguiente (r = 0,94).',
+          fx:'X₁,…,X_T no iid\n⇒ S² subestima la varianza real',
+          tip:'Tratarlas como iid da intervalos falsamente angostos: creerías saber más de lo que sabes.',
+          ref:'Clase 8 · pp. 6–9' }),
+        N('r2','Repetir = muestra iid',1,0,{
+          d:'Se corre el modelo n veces desde el mismo estado inicial, cada vez con un stream distinto. Cada repetición entrega un número; esos números sí son iid.',
+          fx:'Y₁, Y₂, …, Yₙ  iid\nmisma condición inicial · streams sin solape',
+          ex:'Las filas de la tabla de repeticiones no son iid; las columnas (repeticiones) sí.',
+          tip:'Si cambias el estado inicial entre repeticiones, pierdes el "idénticamente distribuidas".',
+          ref:'Clase 8 · pp. 17–19' }),
+        N('r3','Terminal vs estado estable',2,0,{
+          d:'Terminal: hay un evento natural de término (el cierre del banco) y las condiciones iniciales importan. Estado estable: corre indefinidamente y se mide en régimen, descartando el transitorio.',
+          fx:'terminal → T fijo, calentar o partir cargado\nestable → descartar el transitorio',
+          ref:'Clase 8 · pp. 3–5' }),
+        N('r4','Tally vs tiempo continuo',2,1,{
+          d:'Tally: promedio por entidad (espera por cliente). Tiempo continuo: promedio por unidad de tiempo (largo de cola, utilización). El denominador es distinto.',
+          fx:'D̄ = (1/N)ΣDᵢ   vs   Q̄ = (1/T)∫Q dt',
+          ex:'Utilización y largo de cola → tiempo continuo.\nEspera y tiempo en el sistema → tally.',
+          ref:'Clase 8 · pp. 10–12' }),
+        N('r5','IC para la media',1,1,{ accent:'amber',
+          d:'Con n repeticiones iid se aplica la estadística de siempre: t de Student con n−1 grados de libertad.',
+          fx:'Ȳ ± t(n−1, 1−α/2) · S/√n',
+          ex:'Banco, n = 10, Ȳ = 2,03, S² = 0,31, 90%:\n2,03 ± 1,833·√(0,31/10) = 2,03 ± 0,32\nIC = (1,71; 2,35) min',
+          tip:'Con n = 10 el intervalo es ancho: eso no es un defecto del método, es información.',
+          ref:'Clase 8 · pp. 20–22' }),
+        N('r6','IC para una probabilidad',0,1,{
+          d:'Una probabilidad es la proporción de repeticiones que cumplen el evento. Se usa la aproximación normal de la binomial, válida con n grande.',
+          fx:'p̂ = S/n\np̂ ± z(1−α/2)·√( p̂(1−p̂)/n )',
+          ex:'70 de 100 días con cola ≤ 15 ⇒ p̂ = 0,70.\nIC 90%: 0,70 ± 1,645·√(0,70·0,30/100) = 0,70 ± 0,08.',
+          ref:'Clase 8 · pp. 23–24' }),
+        N('r7','IC para un cuantil',0,2,{
+          d:'Se ordenan las n medidas y se lee la posición nq. Sirve para dimensionar: una capacidad que alcance el 95% de los días es el cuantil 0,95, no el promedio.',
+          fx:'x̂q = X(nq) si nq entero\nr = ⌊nq − z√(nq(1−q))⌋, s = ⌈nq + z√(nq(1−q))⌉',
+          ex:'n = 100, q = 0,95 ⇒ posición 95: x̂0,95 = 23 clientes. IC 90%: [22, 28].',
+          tip:'Dimensionar con el promedio falla la mitad de los días: para eso está el cuantil.',
+          ref:'Clase 8 · pp. 25–27' }),
+        N('r8','Cómo reportar',1,2,{
+          d:'Siempre estimador + intervalo + n + condiciones. Un número solo no permite decidir, y el IC de la media no sirve para dimensionar capacidades.',
+          fx:'reportar: estimador · IC · n · supuestos',
+          ref:'Clase 8 · p. 28' }),
+        N('r9','El costo de ignorarlo',2,2,{ note:true,
+          d:'Si tomas las Xₜ de una corrida como muestra iid, S/√n sale demasiado chico: el intervalo miente y la decisión también.',
+          ref:'Clase 8 · pp. 8–9' }),
+      ],
+      edges: [
+        E('r1','r2'), E('r2','r3'),
+        E('r3','r4',{s:'b',t:'t'}),
+        E('r4','r5',{s:'l',t:'r'}), E('r5','r6',{s:'l',t:'r'}),
+        E('r6','r7',{s:'b',t:'t'}),
+        E('r7','r8'), E('r8','r9')
+      ]
+    },
+
+    /* ============ ANÁLISIS DE SALIDAS II ============ */
+    precision: {
+      title: 'Análisis de salidas II · precisión',
+      hint: 'Con n fijo el ancho del intervalo queda fuera de control: se fija el error y se deja que n se acomode.',
+      accent: 'amber',
+      nodes: [
+        N('p1','El ancho es aleatorio',0,0,{
+          d:'Con n fijo el ancho del intervalo depende de la muestra: en 12 experimentos con n = 10 fue de 0,50 a 1,66. Se elige n antes de ver un solo resultado y se acepta lo que salga.',
+          fx:'ancho = 2·t(n−1)·S/√n  →  aleatorio',
+          ref:'Clase 9 · pp. 4–6' }),
+        N('p2','Exactitud ≠ precisión',1,0,{
+          d:'Exactitud es estar centrado (estimador insesgado). Precisión es estar apretado (intervalo angosto). Más repeticiones solo arreglan la segunda.',
+          fx:'exactitud → sesgo (modelo, estado inicial)\nprecisión → varianza (n de repeticiones)',
+          tip:'Un intervalo angosto puede estar corrido: más precisión no corrige el sesgo.',
+          ref:'Clase 9 · p. 7' }),
+        N('p3','Precisión absoluta',2,0,{ accent:'amber',
+          d:'Se fija el error máximo ε en las unidades de la medida y se deja que n se acomode. Todos los intervalos miden 2ε; alrededor del 100(1−α)% contiene a μ.',
+          fx:'P( μ ∈ (Ȳ − ε, Ȳ + ε) ) ≈ 1−α\nn es la incógnita, no el input',
+          ref:'Clase 9 · pp. 8–9' }),
+        N('p4','El n que se necesita',2,1,{
+          d:'Del teorema central del límite se despeja n. La dependencia es cuadrática: reducir el error a la mitad cuesta cuatro veces más repeticiones.',
+          fx:'n ≥ ( z(1−α/2)·σ / ε )²\nε/2 ⇒ 4n',
+          tip:'σ no se conoce antes de simular: por eso el piloto.',
+          ref:'Clase 9 · p. 10' }),
+        N('p5','Método de dos etapas',1,1,{
+          d:'Se corre un piloto de n₀ repeticiones, se estima S² y se calcula n(ε). La t depende de n, así que se prueba de a uno hasta que la desigualdad se cumple.',
+          fx:'n(ε) = min{ n : n ≥ t²(n−1,1−α/2)·S²(n₀)/ε² }',
+          steps:['Corre n₀ repeticiones iid y calcula Ȳ(n₀) y S²(n₀).',
+                 'Prueba n = n₀, n₀+1, … y calcula la cota t²·S²/ε².',
+                 'Detente en el primer n que cumple n ≥ cota.',
+                 'Corre las n − n₀ repeticiones nuevas y forma el IC con las n.'],
+          ex:'Banco, n₀=10, S²=0,31, ε=0,25, 90%:\nn=14 → cota 15,56 (no) · n=15 → 15,39 (no)\nn=16 → 15,24 (sí) ⇒ n(ε)=16: 6 corridas nuevas.',
+          ref:'Clase 9 · pp. 11–13' }),
+        N('p6','Precisión relativa',0,1,{
+          d:'El error se pide como fracción de lo que se mide: ±10% de μ. Solo cambia el paso 3, reemplazando ε por γ·|Ȳ|.',
+          fx:'n(γ) = min{ n : n ≥ t²·S²(n₀) / ( Ȳ(n₀)²·γ² ) }',
+          ex:'Mismo banco, γ = 0,10: el 10% de 2,03 es 0,20, más exigente que 0,25 ⇒ n = 23.',
+          tip:'La relativa sirve cuando no conoces el orden de magnitud de μ: ±0,25 min exige mucho si μ = 2 y es trivial si μ = 200.',
+          ref:'Clase 9 · pp. 14–16' }),
+        N('p7','Método secuencial',0,2,{
+          d:'Se agrega una repetición a la vez y se revisa el error después de cada una. Se detiene apenas se cumple: usa todos los datos y no depende de un piloto chico.',
+          fx:'si t(n−1)·Sₙ/√n ≤ ε → parar y entregar Ȳ ± ε\nsi no → generar una repetición más',
+          ex:'Con ε = 0,20 el error cruza bajo ε cerca de n = 68: ahí se detiene y reporta.',
+          ref:'Clase 9 · pp. 17–21' }),
+        N('p8','¿Cuál usar?',1,2,{
+          d:'Dos etapas: barato y simple, pero n es aleatorio y el piloto puede quedar corto o largo. Secuencial: más control, exige poder revisar después de cada repetición (n₀ ≥ 50).',
+          fx:'dos etapas → n de una vez\nsecuencial → una a una hasta cumplir',
+          ref:'Clase 9 · pp. 19–21' }),
+        N('p9','El piloto tiene ruido',2,2,{ note:true,
+          d:'S²(n₀) es aleatorio: con n₀ = 10 su desviación es 0,43; con n₀ = 50 baja a 0,21. Un piloto chico produce n muy lejos del necesario.',
+          ref:'Clase 9 · p. 18' }),
+      ],
+      edges: [
+        E('p1','p2'), E('p2','p3'),
+        E('p3','p4',{s:'b',t:'t'}),
+        E('p4','p5',{s:'l',t:'r'}), E('p5','p6',{s:'l',t:'r'}),
+        E('p6','p7',{s:'b',t:'t'}),
+        E('p7','p8'), E('p8','p9')
+      ]
+    },
+
+    /* ============ ANÁLISIS DE SALIDAS III ============ */
+    comparar: {
+      title: 'Análisis de salidas III · comparación',
+      hint: 'Para elegir entre dos diseños se estima la diferencia μ₁ − μ₂ y se pregunta si el intervalo cubre el cero.',
+      accent: 'red',
+      nodes: [
+        N('c1','Por qué la diferencia',0,0,{
+          d:'Para decidir entre dos diseños se estima μ₁−μ₂. Dos intervalos que se solapan no prueban que las medias sean iguales; dos que no se solapan tampoco dan la confianza nominal.',
+          fx:'estimar μ₁ − μ₂ con un IC\n→ ¿el intervalo cubre el 0?',
+          ref:'Clase 10 · pp. 4–5' }),
+        N('c2','t-pareado: la fórmula',1,0,{ accent:'red',
+          d:'Si ambos diseños se corren con los mismos números aleatorios, se resta repetición por repetición. Las diferencias eliminan la variabilidad común y son iid.',
+          fx:'Dᵢ = X₁ᵢ − X₂ᵢ\nD̄ = (1/n)ΣDᵢ · S²_D = Σ(Dᵢ−D̄)²/(n−1)\nD̄ ± t(n−1,1−α/2)·S_D/√n',
+          tip:'Exige n₁ = n₂, pero agradece streams correlacionados: las mismas llegadas reducen la varianza de la diferencia.',
+          ref:'Clase 10 · pp. 6–9' }),
+        N('c3','t-pareado: el cálculo',2,0,{
+          d:'Zippy y Klunky, mismos streams, 10 repeticiones, espera promedio de los primeros 100 clientes, 90% de confianza.',
+          fx:'D̄ = 0,376 · S²_D = 12,538 · t₉,₀,₉₅ = 1,833\n0,376 ± 1,833·√(12,538/10)\n= 0,376 ± 2,053 = (−1,68; 2,43)',
+          ex:'Diferencias por repetición: −0,80 · −5,20 · −0,22 · −3,86 · −0,52 · 1,44 · 4,28 · −0,99 · 6,16 · 3,47. Su promedio es 0,376.',
+          ref:'Clase 10 · pp. 6–9' }),
+        N('c4','Welch: qué cambia',2,1,{
+          d:'Welch admite n₁ ≠ n₂ y exige streams independientes. No se restan repeticiones: cada diseño aporta su propia media y su propia varianza.',
+          fx:'diseño 1 → Ȳ₁, S₁², n₁\ndiseño 2 → Ȳ₂, S₂², n₂\n(sin emparejar)',
+          ref:'Clase 10 · pp. 10–11' }),
+        N('c5','Welch: grados de libertad',1,1,{
+          d:'El intervalo usa una t con grados de libertad efectivos f (Welch–Satterthwaite). Casi nunca es entero: se interpola entre los dos valores vecinos de la tabla.',
+          fx:'f = (S₁²/n₁ + S₂²/n₂)²\n    ÷ [ (S₁²/n₁)²/(n₁−1) + (S₂²/n₂)²/(n₂−1) ]',
+          tip:'Si f = 15,31, se interpola entre t₁₅ y t₁₆. No se redondea al entero.',
+          ref:'Clase 10 · pp. 12–13' }),
+        N('c6','Welch: el cálculo completo',0,1,{
+          d:'Los mismos datos, pero Klunky con 20 repeticiones independientes (se desechan las 10 primeras). n₁ = n₂ = 10, streams independientes.',
+          fx:'S₁²/n₁ = 0,513 · S₂²/n₂ = 0,211\nf = (0,724)² / (0,513²/9 + 0,211²/9) = 15,31\nt = 1,753 − 0,31(1,753−1,746) = 1,751\nIC: 0,736 ± 1,751·0,851 = (−0,75; 2,23)',
+          ex:'Ȳ₁ = 4,712 (S₁²=5,132) · Ȳ₂ = 3,976 (S₂²=2,105).\nLa diferencia puntual es 0,736 min y el error estándar 0,851.',
+          ref:'Clase 10 · pp. 10–13' }),
+        N('c7','Regla de decisión',0,2,{
+          d:'Si el IC no cubre el 0 hay evidencia de diferencia y el signo dice cuál diseño es mejor. Si lo cubre, no hay evidencia suficiente: no es lo mismo que "son iguales".',
+          fx:'IC > 0 → μ₁ > μ₂\nIC < 0 → μ₁ < μ₂\nIC ∋ 0 → sin evidencia',
+          tip:'"No hay evidencia" suele significar "faltan repeticiones", no "son iguales".',
+          ref:'Clase 10 · p. 8' }),
+        N('c8','¿Qué método uso?',1,2,{
+          d:'La elección depende de la independencia de los streams y de los tamaños muestrales. Si los streams no son independientes, Welch no sirve.',
+          fx:'streams no independientes → t-pareado (n = min n₁,n₂)\nindependientes, n₁≠n₂ → Welch\nindependientes, n₁=n₂ → el IC más angosto',
+          ref:'Clase 10 · p. 14' }),
+        N('c9','Zippy vs Klunky',2,2,{ note:true,
+          d:'Con n = 10 ningún método distingue las máquinas: ambos IC cubren 0. La conclusión práctica es que faltan repeticiones (Clase 9).',
+          fx:'t-pareado (−1,68; 2,43) · Welch (−0,75; 2,23)',
+          ref:'Clase 10 · p. 15' }),
+      ],
+      edges: [
+        E('c1','c2'), E('c2','c3'),
+        E('c3','c4',{s:'b',t:'t'}),
+        E('c4','c5',{s:'l',t:'r'}), E('c5','c6',{s:'l',t:'r'}),
+        E('c6','c7',{s:'b',t:'t'}),
+        E('c7','c8'), E('c8','c9')
+      ]
+    },
+
+    /* ============ MONTECARLO ============ */
+    montecarlo: {
+      title: 'Montecarlo y cierre',
+      hint: 'El mismo esquema de seis etapas, ahora con un modelo geométrico: estimar, medir el error, reportar el intervalo.',
+      accent: 'red',
+      nodes: [
+        N('k1','El experimento',0,0,{
+          d:'Cuadrado de lado 2 con un círculo de radio 1 inscrito. Se lanzan n dardos uniformes en el cuadrado y se cuenta la proporción que cae dentro del círculo.',
+          fx:'área círculo = π · área cuadrado = 4\nP(dentro) = π/4',
+          ref:'Clase 11 · p. 25' }),
+        N('k2','El estimador',1,0,{ accent:'red',
+          d:'La proporción de aciertos estima la probabilidad π/4; multiplicando por 4 se estima π. Un solo número, calculado con los n aciertos.',
+          fx:'ρ(n) = aciertos / n\nπ̂ = 4 · ρ(n)',
+          ex:'241 de 300 dardos cayeron dentro:\nπ̂ = 4 · 241/300 = 3,213.',
+          ref:'Clase 11 · p. 25' }),
+        N('k3','El error',2,0,{
+          d:'El error decae como 1/√n: cuadruplicar los dardos reduce el error a la mitad. Es la misma ley que en cualquier estimación por simulación, y la razón de que Montecarlo sea caro para alta precisión.',
+          fx:'error ~ O(1/√n)\nn × 4 ⇒ error / 2',
+          ref:'Clase 11 · p. 26' }),
+        N('k4','El intervalo',2,1,{
+          d:'La proporción es una binomial: su IC usa z y la varianza ρ̂(1−ρ̂)/n, escalada por 4 porque π̂ = 4ρ̂.',
+          fx:'π̂ ± 4·z(1−α/2)·√( ρ̂(1−ρ̂)/n )',
+          ex:'n=300, ρ̂=0,803, 90% (z=1,645):\nπ̂ = 3,213 ± 0,151 → (3,06; 3,36).',
+          tip:'Sin intervalo no hay conclusión: el estimador solo no dice si el resultado es utilizable.',
+          ref:'Clase 11 · p. 26' }),
+        N('k5','Las seis etapas, otra vez',1,1,{
+          d:'Montecarlo no es otra materia: es el mismo proceso con un modelo geométrico. Si sabes ubicar un problema en estas etapas, sabes cómo resolverlo.',
+          fx:'1 pregunta · 2 modelo · 3 entradas\n4 generar · 5 repetir · 6 concluir',
+          ref:'Clase 11 · p. 27' }),
+        N('k6','Juego de la moneda',0,1,{
+          d:'Se apuesta a que |caras − cruces| llega a 3. Se simulan n partidas, se estima la ganancia esperada y se construye su IC: si cubre el 0, no conviene jugar.',
+          fx:'X = lanzamientos hasta |C − X| = 3\nIC ∋ 0 ⇒ no jugar',
+          ref:'Clase 11 · pp. 8–14' }),
+        N('k7','Un mundial',0,2,{
+          d:'Los goles de cada selección se modelan como Poisson. Se simulan miles de torneos completos y se estima la probabilidad de clasificar con su intervalo; cambiar el sorteo es cambiar un escenario.',
+          fx:'goles ~ Poisson(λᵢ)\np̂ = S/n  con su IC',
+          ref:'Clase 11 · pp. 15–23' }),
+        N('k8','Conclusión',1,2,{ note:true,
+          d:'El entregable de todo estudio es un número con su error y una decisión. Sin intervalo no hay conclusión; con intervalos que se solapan no hay diferencia.',
+          ref:'Clase 11 · p. 28' }),
+      ],
+      edges: [
+        E('k1','k2'), E('k2','k3'),
+        E('k3','k4',{s:'b',t:'t'}),
+        E('k4','k5',{s:'l',t:'r'}), E('k5','k6',{s:'l',t:'r'}),
+        E('k6','k7',{s:'b',t:'t'}),
+        E('k7','k8')
+      ]
+    }
+
+  }
+};
+/*DATA2-END*/
+
+</script>
+<script>
+/*APP-START*/
+(function(){
+  const NS = 'http://www.w3.org/2000/svg';
+  const canvas   = document.getElementById('canvas');
+  const viewport = document.getElementById('viewport');
+  const stage    = document.getElementById('stage');
+  const crumbs   = document.getElementById('crumbs');
+  const panel    = document.getElementById('panel');
+  const panelBody= document.getElementById('panelBody');
+  const listEl   = document.getElementById('list');
+  const btnBack  = document.getElementById('btnBack');
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const vw = () => viewport.clientWidth || window.innerWidth;
+  const vh = () => viewport.clientHeight || window.innerHeight;
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  let cur = 'n0';
+  let path = ['n0'];
+  let view = { x:0, y:0, s:1 };
+  let lastHint = null;
+
+  /* ---------- píldora de contexto ---------- */
+  const hint = document.createElement('div');
+  hint.id = 'hint';
+  hint.style.cssText = 'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;'+
+    'max-width:min(640px,48vw);text-align:center;'+
+    'background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:9px;'+
+    'padding:7px 14px;font-size:11.5px;line-height:1.45;color:#5b6b80;backdrop-filter:blur(6px);'+
+    'box-shadow:0 6px 20px -16px rgba(22,32,46,.6)';
+  stage.appendChild(hint);
+
+  /* ---------- geometría ---------- */
+  function boxOfNode(n){ return { x:n.x, y:n.y, w:n.w, h:n.h }; }
+
+  function boxOfGraph(id){
+    const gr = DATA.graphs[id];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (x,y,w,h) => {
+      x0 = Math.min(x0,x); y0 = Math.min(y0,y);
+      x1 = Math.max(x1,x+w); y1 = Math.max(y1,y+h);
+    };
+    (gr.bands || []).forEach(b => add(b.x, b.y, b.w, b.h));
+    gr.nodes.forEach(n => add(n.x, n.y, n.w, n.h));
+    const pad = 48;
+    return { x:x0-pad, y:y0-pad, w:(x1-x0)+pad*2, h:(y1-y0)+pad*2 };
+  }
+
+  function fitBox(b){
+    const s = Math.min(vw()/b.w, vh()/b.h, 1.12);
+    return { s, x: vw()/2 - (b.x + b.w/2)*s, y: vh()/2 - (b.y + b.h/2)*s };
+  }
+
+  function apply(t, dur){
+    view = t;
+    const tr = (!reduce && dur > 0) ? `transform ${dur}ms cubic-bezier(.4,0,.2,1)` : 'none';
+    canvas.style.transition = tr;
+    canvas.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.s})`;
+  }
+
+  function fitted(){ apply(fitBox(boxOfGraph(cur)), 0); }
+
+  /* ---------- aristas ---------- */
+  const DIR = { l:[-1,0], r:[1,0], t:[0,-1], b:[0,1] };
+
+  function anchor(n, side){
+    switch(side){
+      case 'l': return { x:n.x,         y:n.y + n.h/2 };
+      case 'r': return { x:n.x + n.w,   y:n.y + n.h/2 };
+      case 't': return { x:n.x + n.w/2, y:n.y };
+      default:  return { x:n.x + n.w/2, y:n.y + n.h };
+    }
+  }
+
+  function autoSide(a,b){
+    const ax = a.x + a.w/2, ay = a.y + a.h/2;
+    const bx = b.x + b.w/2, by = b.y + b.h/2;
+    const dx = bx - ax, dy = by - ay;
+    if (Math.abs(dx) > Math.abs(dy) * 1.15) return dx > 0 ? ['r','l'] : ['l','r'];
+    return dy > 0 ? ['b','t'] : ['t','b'];
+  }
+
+  function curve(p1,p2,s1,s2){
+    const d1 = DIR[s1] || DIR.r, d2 = DIR[s2] || DIR.l;
+    const k = Math.max(28, Math.hypot(p2.x-p1.x, p2.y-p1.y) * 0.42);
+    return `M${p1.x},${p1.y} C${p1.x + d1[0]*k},${p1.y + d1[1]*k} `+
+           `${p2.x + d2[0]*k},${p2.y + d2[1]*k} ${p2.x},${p2.y}`;
+  }
+
+  function rounded(pts, r){
+    let d = `M${pts[0].x},${pts[0].y}`;
+    for (let i = 1; i < pts.length - 1; i++){
+      const p0 = pts[i-1], p1 = pts[i], p2 = pts[i+1];
+      const l1 = Math.hypot(p1.x-p0.x, p1.y-p0.y) || 1;
+      const l2 = Math.hypot(p2.x-p1.x, p2.y-p1.y) || 1;
+      const rr = Math.min(r, l1/2, l2/2);
+      const a = { x: p1.x - (p1.x-p0.x)/l1*rr, y: p1.y - (p1.y-p0.y)/l1*rr };
+      const b = { x: p1.x + (p2.x-p1.x)/l2*rr, y: p1.y + (p2.y-p1.y)/l2*rr };
+      d += ` L${a.x},${a.y} Q${p1.x},${p1.y} ${b.x},${b.y}`;
+    }
+    const last = pts[pts.length-1];
+    return d + ` L${last.x},${last.y}`;
+  }
+
+  function polyMid(pts){
+    let total = 0, segs = [];
+    for (let i = 1; i < pts.length; i++){
+      const l = Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+      segs.push(l); total += l;
+    }
+    let half = total/2;
+    for (let i = 0; i < segs.length; i++){
+      if (half <= segs[i]){
+        const t = segs[i] ? half/segs[i] : 0;
+        return { x: pts[i].x + (pts[i+1].x-pts[i].x)*t,
+                 y: pts[i].y + (pts[i+1].y-pts[i].y)*t };
+      }
+      half -= segs[i];
+    }
+    return pts[pts.length-1];
+  }
+
+  function drawEdges(gr, hp){
+    const svg = document.createElementNS(NS,'svg');
+    svg.setAttribute('class','edges');
+    svg.setAttribute('viewBox','0 0 1400 ' + hp);
+    svg.style.height = hp + 'px';
+    const defs = document.createElementNS(NS,'defs');
+    defs.innerHTML = `<marker id="arw" viewBox="0 0 10 10" refX="9.2" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9aa8bb"/></marker>`;
+    svg.appendChild(defs);
+
+    const byId = {};
+    gr.nodes.forEach(n => byId[n.id] = n);
+
+    (gr.edges || []).forEach(e => {
+      const a = byId[e.a], b = byId[e.b];
+      if (!a || !b) return;
+      const auto = autoSide(a,b);
+      const s1 = e.s || auto[0];
+      const s2 = e.t || auto[1];
+      const p1 = anchor(a, s1), p2 = anchor(b, s2);
+      let d, mid;
+      if (e.via && e.via.length){
+        const pts = [p1].concat(e.via.map(v => ({ x:v[0], y:v[1] }))).concat([p2]);
+        d = rounded(pts, 10);
+        mid = polyMid(pts);
+      } else {
+        d = curve(p1, p2, s1, s2);
+        mid = { x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2 };
+      }
+      const p = document.createElementNS(NS,'path');
+      p.setAttribute('d', d);
+      p.setAttribute('marker-end','url(#arw)');
+      if (e.type === 'dash') p.setAttribute('class','dash');
+      if (e.type === 'loop') p.setAttribute('class','loop');
+      svg.appendChild(p);
+
+      if (e.label){
+        const at = e.labelAt ? { x:e.labelAt[0], y:e.labelAt[1] } : mid;
+        const t = document.createElementNS(NS,'text');
+        t.setAttribute('x', at.x);
+        t.setAttribute('y', at.y);
+        t.setAttribute('text-anchor','middle');
+        if (e.labelRot) t.setAttribute('transform', `rotate(${e.labelRot} ${at.x} ${at.y})`);
+        t.textContent = e.label;
+        svg.appendChild(t);
+      }
+    });
+    canvas.appendChild(svg);
+  }
+
+  /* ---------- nodos ---------- */
+  function nodeEl(n, gr, auto){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'node' + (n.major ? ' major' : '') + (n.note ? ' note' : '') +
+                  (n.artifact ? ' artifact' : '');
+    const accent = ACC[n.accent || gr.accent] || '#2563eb';
+    b.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;--c:${accent}` +
+                      (auto ? '' : `;height:${n.h}px`);
+    b.innerHTML =
+      (n.k ? `<span class="k">${esc(n.k)}</span>` : '') +
+      `<span class="t">${esc(n.t)}</span>` +
+      (n.d ? `<span class="d">${esc(n.d)}</span>`
+           : (n.s ? `<span class="s">${esc(n.s)}</span>` : '')) +
+      (n.fx ? `<span class="fx">${esc(n.fx)}</span>` : '') +
+      (n.open ? `<span class="go">↗</span>` : '');
+    b.setAttribute('aria-label', n.t + '. ' + (n.d || n.s || ''));
+    b.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (n.open) drill(n.open, boxOfNode(n));
+      else openFicha(n, gr);
+    });
+    if (n.open && n.f){
+      const info = document.createElement('span');
+      info.className = 'info';
+      info.textContent = 'i';
+      info.title = 'Ver ficha';
+      info.addEventListener('click', ev => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        openFicha(n, gr);
+      });
+      b.appendChild(info);
+    }
+    return b;
+  }
+
+  /* ---------- render de un nivel ---------- */
+  function render(id){
+    const gr = DATA.graphs[id];
+    if (!gr) return;
+    cur = id;
+    document.title = gr.title + ' · Simulación 580327';
+
+    hint.innerHTML = `<b style="color:#16202e">${esc(gr.title)}</b><br>${esc(gr.hint || '')}`;
+    hint.style.display = isMobile() ? 'none' : 'block';
+
+    renderCrumbs();
+
+    canvas.innerHTML = '';
+
+    (gr.bands || []).forEach(bd => {
+      const el = document.createElement('div');
+      el.className = 'band';
+      el.style.cssText = `left:${bd.x}px;top:${bd.y}px;width:${bd.w}px;height:${bd.h}px;--c:${ACC[bd.c] || ACC.blue}`;
+      el.innerHTML = `<span>${esc(bd.label)}</span>`;
+      canvas.appendChild(el);
+    });
+
+    /* las tarjetas se dimensionan según su contenido; el nivel 0 usa alturas fijas */
+    const auto = id !== 'n0';
+    const els = gr.nodes.map(n => {
+      const el = nodeEl(n, gr, auto);
+      canvas.appendChild(el);
+      return el;
+    });
+    if (auto){
+      gr.nodes.forEach((n, i) => {
+        const hh = Math.max(104, Math.round(els[i].offsetHeight));
+        n.h = hh;
+        els[i].style.height = hh + 'px';
+      });
+    }
+
+    const bottom = Math.max(880,
+      ...gr.nodes.map(n => n.y + n.h),
+      ...(gr.bands || []).map(b => b.y + b.h));
+    const hp = Math.round(bottom + 44);
+    canvas.style.height = hp + 'px';
+
+    drawEdges(gr, hp);
+
+    renderList(gr);
+    btnBack.disabled = path.length < 2;
+
+    if (isMobile()) document.body.classList.add('mobile');
+    else document.body.classList.remove('mobile');
+    closePanel();
+  }
+
+  /* ---------- migas ---------- */
+  function renderCrumbs(){
+    crumbs.innerHTML = '';
+    path.forEach((id, i) => {
+      if (i > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'sep';
+        sep.textContent = '›';
+        crumbs.appendChild(sep);
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = i === 0 ? 'Proceso completo' : DATA.graphs[id].title;
+      if (i === path.length - 1) b.setAttribute('aria-current','page');
+      b.addEventListener('click', () => {
+        path = path.slice(0, i+1);
+        render(id);
+        syncHash(id);
+        fitted();
+      });
+      crumbs.appendChild(b);
+    });
+  }
+
+  /* ---------- navegación ---------- */
+  function syncHash(id){
+    const h = '#/' + id;
+    if (location.hash === h) return;
+    try { history.replaceState(null, '', h); }
+    catch (_) { /* file:// en algunos navegadores */ }
+  }
+
+  function drill(target, srcBox){
+    if (!DATA.graphs[target]) return;
+    closePanel();
+    if (reduce || !srcBox){
+      path.push(target);
+      render(target);
+      syncHash(target);
+      fitted();
+      return;
+    }
+    const zs = Math.min(2.6, Math.max(1.15, view.s * 2.7));
+    const t1 = {
+      s: zs,
+      x: vw()/2 - (srcBox.x + srcBox.w/2) * zs,
+      y: vh()/2 - (srcBox.y + srcBox.h/2) * zs
+    };
+    apply(t1, 380);
+
+    window.setTimeout(() => {
+      path.push(target);
+      render(target);
+      syncHash(target);
+      const bx = boxOfGraph(target);
+      const s = Math.min(1.55, Math.max(0.75, zs * 0.8));
+      const deep = {
+        s,
+        x: vw()/2 - (bx.x + bx.w/2) * s,
+        y: vh()/2 - (bx.y + bx.h/2) * s
+      };
+      apply(deep, 0);
+      void canvas.offsetWidth;
+      window.requestAnimationFrame(() => apply(fitBox(bx), 440));
+    }, 395);
+  }
+
+  function back(){
+    if (path.length < 2) return;
+    path.pop();
+    const id = path[path.length - 1];
+    render(id);
+    syncHash(id);
+    const bx = boxOfGraph(id);
+    if (reduce){ apply(fitBox(bx), 0); return; }
+    const s = Math.max(view.s * 0.9, 1.2);
+    apply({ s, x: vw()/2 - (bx.x + bx.w/2)*s, y: vh()/2 - (bx.y + bx.h/2)*s }, 0);
+    void canvas.offsetWidth;
+    window.requestAnimationFrame(() => apply(fitBox(bx), 380));
+  }
+
+  /* ---------- ficha lateral ---------- */
+  function openFicha(n, gr){
+    const f = n.f || {};
+    const d   = f.d   || n.d;
+    const fx  = f.f   || n.fx;
+    const tip = f.tip || n.tip;
+    const ref = f.ref || n.ref || n.r;
+    const accent = ACC[n.accent || gr.accent] || '#2563eb';
+    panel.style.setProperty('--c', accent);
+
+    const steps = (n.steps && n.steps.length)
+      ? `<h3>Cómo se calcula</h3><ol class="steps">` +
+        n.steps.map(s => `<li>${esc(s)}</li>`).join('') + `</ol>` : '';
+
+    panelBody.innerHTML =
+      `<span class="chip">${esc(gr.title)}</span>` +
+      `<h2>${esc(n.t)}</h2>` +
+      (d ? `<h3>Qué es</h3><p>${d}</p>` : '') +
+      steps +
+      (fx ? `<h3>Fórmula</h3><span class="fx">${esc(fx)}</span>` : '') +
+      (n.ex ? `<h3>Ejemplo resuelto</h3><div class="ex">${esc(n.ex)}</div>` : '') +
+      (tip ? `<h3>Ojo con esto</h3><div class="tip"><span>⚠</span><span>${tip}</span></div>` : '') +
+      (ref ? `<div class="ref">${esc(ref)}</div>` : '') +
+      (n.open ? `<button class="btn primary see" id="seeBtn">
+          <span>Ver «${esc(DATA.graphs[n.open].title)}»</span><span>→</span></button>` : '');
+
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden','false');
+    panel.scrollTop = 0;
+
+    const sb = document.getElementById('seeBtn');
+    if (sb) sb.addEventListener('click', () => drill(n.open, boxOfNode(n)));
+  }
+
+  function closePanel(){
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden','true');
+  }
+
+  /* ---------- lista (móvil) ---------- */
+  function renderList(gr){
+    if (!isMobile()){ listEl.innerHTML = ''; return; }
+    listEl.innerHTML =
+      `<div class="lgroup">${esc(gr.title)}</div>` +
+      `<p style="font-size:12px;color:#5b6b80;margin:0 0 14px">${esc(gr.hint || '')}</p>`;
+    gr.nodes.forEach(n => {
+      if (n.note) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lcard';
+      const accent = ACC[n.accent || gr.accent] || '#2563eb';
+      b.style.setProperty('--c', accent);
+      b.innerHTML = `<span class="go">${n.open ? '↗' : '›'}</span>` +
+        `<b>${esc(n.t)}</b><span>${esc(n.d || n.s || '')}</span>`;
+      b.addEventListener('click', () => {
+        if (n.open) drill(n.open, null);
+        else openFicha(n, gr);
+      });
+      listEl.appendChild(b);
+    });
+  }
+
+  /* ---------- zoom / pan ---------- */
+  function zoomAt(k, cx, cy){
+    const s = Math.min(3, Math.max(0.25, view.s * k));
+    const gx = (cx - view.x) / view.s;
+    const gy = (cy - view.y) / view.s;
+    apply({ s, x: cx - gx*s, y: cy - gy*s }, 0);
+  }
+
+  viewport.addEventListener('wheel', e => {
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive: false });
+
+  let drag = null;
+  viewport.addEventListener('pointerdown', e => {
+    if (e.target.closest('.node')) return;
+    drag = { x:e.clientX, y:e.clientY, vx:view.x, vy:view.y };
+    viewport.classList.add('dragging');
+    viewport.setPointerCapture(e.pointerId);
+  });
+  viewport.addEventListener('pointermove', e => {
+    if (!drag) return;
+    apply({ s:view.s, x:drag.vx + (e.clientX - drag.x), y:drag.vy + (e.clientY - drag.y) }, 0);
+  });
+  viewport.addEventListener('pointerup', () => { drag = null; viewport.classList.remove('dragging'); });
+  viewport.addEventListener('pointercancel', () => { drag = null; viewport.classList.remove('dragging'); });
+
+  document.getElementById('zin').addEventListener('click', () => zoomAt(1.3, vw()/2, vh()/2));
+  document.getElementById('zout').addEventListener('click', () => zoomAt(1/1.3, vw()/2, vh()/2));
+  document.getElementById('zfit').addEventListener('click', () => fitted());
+
+  document.getElementById('closePanel').addEventListener('click', closePanel);
+  btnBack.addEventListener('click', back);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape'){
+      if (panel.classList.contains('open')) closePanel();
+      else back();
+    }
+  });
+
+  /* ---------- arranque ---------- */
+  function boot(){
+    path = ['n0'];
+    let id = 'n0';
+    const m = location.hash.match(/#\/?([a-z0-9]+)/i);
+    if (m && DATA.graphs[m[1]]) id = m[1];
+    if (id !== 'n0') path = ['n0', id];
+    render(id);
+    fitted();
+  }
+
+  let rt = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = window.setTimeout(() => {
+      const wasMobile = document.body.classList.contains('mobile');
+      if (isMobile() !== wasMobile) render(cur);
+      else fitted();
+      hint.style.display = isMobile() ? 'none' : 'block';
+    }, 180);
+  });
+
+  boot();
+})();
+/*APP-END*/
+</script>
+<script>
+setTimeout(function(){
+  var ns=[].slice.call(document.querySelectorAll('#canvas .node'));
+  var out=[];
+  for(var i=0;i<ns.length;i++)for(var j=i+1;j<ns.length;j++){
+    var a=ns[i].getBoundingClientRect(), b=ns[j].getBoundingClientRect();
+    var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+    var oy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+    if(ox>0&&oy>0) out.push(ns[i].getAttribute('aria-label').slice(0,22)+' | '+ns[j].getAttribute('aria-label').slice(0,22)+' ['+Math.round(oy)+'px]');
+  }
+  var d=document.createElement('pre'); d.id='chk'; d.textContent='OVL='+out.length+(out.length?' :: '+out.join(' ;; '):'');
+  document.body.appendChild(d);
+},800);
+</script></body>
+</html>
